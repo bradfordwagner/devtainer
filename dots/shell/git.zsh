@@ -36,6 +36,7 @@ alias glh="git ll | nl -v1 | sed 's/^ \+/&HEAD~/' | head -n 25" # git log head
 alias glt='git log --tags --oneline --simplify-by-decoration --date-order --date=short --expand-tabs --color=always --no-walk --reverse --pretty=format:"%Cblue%ad (%cr)|%Cred%ae|%Cgreen%D%n" | column -t -s "|"'
 alias gp='git push'
 alias gpf='git push -f'    # git push force
+alias gpa='for d in */; do [ -d "$d/.git" ] && echo "== $d" && git -C "$d" pull; done' # git pull all: every repo one level down
 alias gr=git_restore
 alias grd='cd $(git root)' # git root directory
 alias grh='git reset --hard' # git reset hard
