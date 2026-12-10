@@ -36,7 +36,19 @@ alias glh="git ll | nl -v1 | sed 's/^ \+/&HEAD~/' | head -n 25" # git log head
 alias glt='git log --tags --oneline --simplify-by-decoration --date-order --date=short --expand-tabs --color=always --no-walk --reverse --pretty=format:"%Cblue%ad (%cr)|%Cred%ae|%Cgreen%D%n" | column -t -s "|"'
 alias gp='git push'
 alias gpf='git push -f'    # git push force
-alias gpa='for d in */; do [ -d "$d/.git" ] && echo "== $d" && git -C "$d" pull; done' # git pull all: every repo one level down
+# git pull all: every repo one level down - fetch all remotes (pruned), pull, update submodules
+# .git test is -e not -d: worktrees and submodule checkouts have a .git file
+function gpa() {
+  local d
+  for d in */; do
+    [ -e "${d}.git" ] || continue
+    echo "${palette_lcyan}== ${d}${palette_restore}"
+    git -C "${d}" fetch --all --prune \
+      && git -C "${d}" pull \
+      && git -C "${d}" submodule update --init --recursive \
+      || echo "${palette_lred}failed: ${d}${palette_restore}" >&2
+  done
+}
 alias gr=git_restore
 alias grd='cd $(git root)' # git root directory
 alias grh='git reset --hard' # git reset hard
