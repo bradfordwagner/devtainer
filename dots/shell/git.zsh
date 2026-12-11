@@ -37,16 +37,35 @@ alias glt='git log --tags --oneline --simplify-by-decoration --date-order --date
 alias gp='git push'
 alias gpf='git push -f'    # git push force
 # git pull all: every repo one level down - fetch all remotes (pruned), pull, update submodules
+# One summary line per repo (commits + files/lines changed); git output shown only on failure.
 # .git test is -e not -d: worktrees and submodule checkouts have a .git file
 function gpa() {
-  local d
+  local d name old new out stat n oldsub newsub
   for d in */; do
     [ -e "${d}.git" ] || continue
-    echo "${palette_lcyan}== ${d}${palette_restore}"
-    git -C "${d}" fetch --all --prune \
-      && git -C "${d}" pull \
-      && git -C "${d}" submodule update --init --recursive \
-      || echo "${palette_lred}failed: ${d}${palette_restore}" >&2
+    name=${d%/}
+    old=$(git -C "$d" rev-parse HEAD 2>/dev/null)
+    oldsub=$(git -C "$d" submodule status --recursive 2>/dev/null)
+    if out=$(git -C "$d" fetch --all --prune 2>&1 \
+      && git -C "$d" pull 2>&1 \
+      && git -C "$d" submodule update --init --recursive 2>&1); then
+      new=$(git -C "$d" rev-parse HEAD 2>/dev/null)
+      newsub=$(git -C "$d" submodule status --recursive 2>/dev/null)
+      if [ "$old" = "$new" ] && [ "$oldsub" = "$newsub" ]; then
+        print -r -- "${palette_restore}  = ${name}: up to date"
+      elif [ "$old" = "$new" ]; then
+        print -r -- "${palette_lcyan}  ↓ ${name}${palette_restore}: submodules updated"
+      elif [ -z "$old" ]; then
+        print -r -- "${palette_lcyan}  ↓ ${name}${palette_restore}: first checkout"
+      else
+        n=$(git -C "$d" rev-list --count "${old}..${new}" 2>/dev/null)
+        stat=$(git -C "$d" diff --shortstat "$old" "$new" 2>/dev/null | sed 's/^ *//')
+        print -r -- "${palette_lcyan}  ↓ ${name}${palette_restore}: ${n} commit(s), ${stat:-no file changes}"
+      fi
+    else
+      print -r -- "${palette_lred}  ✗ ${name}: failed${palette_restore}" >&2
+      print -r -- "$out" | tail -5 | sed 's/^/      /' >&2
+    fi
   done
 }
 alias gr=git_restore
