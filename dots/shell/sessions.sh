@@ -1,7 +1,8 @@
 ################################################
 # sessions - a named branch across N repos: a worktree each under
 # ~/sessions/${name}, plus a tmux window. Verbs: new | add | adopt | reinit |
-# delete, or fzf.
+# delete, or fzf. new/add/adopt take names and repo paths as args, so scripts
+# and claude can run them without fzf; omitted args fall back to the pickers.
 ################################################
 export SESSIONS_ROOT=${SESSIONS_ROOT:-${HOME}/sessions}
 export SESSIONS_TMUX=${SESSIONS_TMUX:-sessions}
@@ -14,6 +15,9 @@ export SESSIONS_INIT_HOOK=${SESSIONS_INIT_HOOK:-}
 # namespace for branches `new` cuts, e.g. bw -> bw/<session>. empty = bare
 # session name, which can block a tool's namespace (session renovate vs renovate/*)
 export SESSIONS_BRANCH_PREFIX=${SESSIONS_BRANCH_PREFIX:-}
+# 0 = create the tmux window but leave the client where it is (claude sets this,
+# or every session it makes yanks your view)
+export SESSIONS_SWITCH=${SESSIONS_SWITCH:-1}
 
 function sessions() {
   local verb=$1
@@ -22,9 +26,9 @@ function sessions() {
   fi
 
   case "${verb}" in
-    new)    _sessions_new "${2}" ;;
-    add)    _sessions_add ;;
-    adopt)  _sessions_adopt "${2}" ;;
+    new)    _sessions_new "${@:2}" ;;
+    add)    _sessions_add "${@:2}" ;;
+    adopt)  _sessions_adopt "${@:2}" ;;
     reinit) _sessions_reinit "${2}" ;;
     delete) _sessions_delete ;;
     *)      echo "unknown verb: ${verb} (new|add|adopt|reinit|delete)" >&2; return 1 ;;
@@ -42,6 +46,23 @@ function _sessions_find_repos() {
     | sed -e 's|/\.git$||' -e 's|^\./||' \
     | sort \
     | awk '{ if (kept == "" || index($0, kept "/") != 1) { kept = $0; print } }'
+}
+
+# repo paths given as args -> newline list of their roots. every arg is checked
+# before any is used, so a typo fails the verb instead of shrinking the session
+function _sessions_resolve_repos() {
+  local arg root failed=0
+  local -a roots
+  for arg in "$@"; do
+    if root=$(git -C "${arg}" rev-parse --show-toplevel 2>/dev/null); then
+      roots+=("${root}")
+    else
+      echo "${palette_lred}not a git repo: ${arg}${palette_restore}" >&2
+      failed=1
+    fi
+  done
+  (( failed )) && return 1
+  print -rl -- "${(@u)roots}"
 }
 
 function _sessions_pick_repos() {
@@ -162,10 +183,17 @@ function _sessions_tmux_window() {
   if ! tmux has-session -t "=${SESSIONS_TMUX}" 2>/dev/null; then
     tmux new-session -ds "${SESSIONS_TMUX}" -n "${session}" -c "${dir}"
   elif ! tmux list-windows -t "=${SESSIONS_TMUX}" -F '#W' | grep -qx "${session}"; then
-    tmux new-window -t "=${SESSIONS_TMUX}:" -n "${session}" -c "${dir}"
+    # -d when not switching: a plain new-window becomes the current window, which
+    # yanks the view of anyone already looking at the sessions tmux session
+    local -a detach
+    [[ "${SESSIONS_SWITCH}" == 0 ]] && detach=(-d)
+    tmux new-window "${detach[@]}" -t "=${SESSIONS_TMUX}:" -n "${session}" -c "${dir}"
   fi
 
-  [[ -n "${TMUX}" ]] && tmux switch-client -t "=${SESSIONS_TMUX}:${session}" 2>/dev/null
+  if [[ -n "${TMUX}" && "${SESSIONS_SWITCH}" != 0 ]]; then
+    tmux switch-client -t "=${SESSIONS_TMUX}:${session}" 2>/dev/null
+  fi
+  return 0
 }
 
 # uncommitted changes, or commits not yet on a remote - unless merged, since a
@@ -338,16 +366,26 @@ function _sessions_add_repos() {
   return ${failed}
 }
 
-# --empty: root setup and tmux window only, no repo pick - fill with 'add' later.
-# a flag rather than "pick nothing", so Esc in the picker still cancels
+# new [--empty] [name [repo...]]. --empty: root setup and tmux window only, no
+# repo pick - fill with 'add' later. a flag rather than "pick nothing", so Esc
+# in the picker still cancels
 function _sessions_new() {
   local empty=0 session repos branch
-  case "${1}" in
-    "")      ;;
-    --empty) empty=1 ;;
-    *)       echo "unknown flag: ${1} (--empty)" >&2; return 1 ;;
-  esac
-  read -r "session?session name: "
+  if [[ "${1}" == --empty ]]; then
+    empty=1
+    shift
+  fi
+  if [[ "${1}" == -* ]]; then
+    echo "unknown flag: ${1} (--empty)" >&2
+    return 1
+  fi
+  session=$1
+  (( $# )) && shift
+  if (( empty && $# )); then
+    echo "--empty takes no repos" >&2
+    return 1
+  fi
+  [[ -z "${session}" ]] && read -r "session?session name: "
   session=$(echo "${session}" | tr -s ' ' '-')
   if [[ -z "${session}" ]]; then
     echo "session name required" >&2
@@ -364,7 +402,11 @@ function _sessions_new() {
     return
   fi
 
-  repos=$(_sessions_pick_repos) || return 1
+  if (( $# )); then
+    repos=$(_sessions_resolve_repos "$@") || return 1
+  else
+    repos=$(_sessions_pick_repos) || return 1
+  fi
   [[ -z "${repos}" ]] && return 1
   branch=$(_sessions_session_branch "${session}")
   _sessions_fetch "${repos}" || return 1
@@ -380,12 +422,28 @@ function _sessions_new() {
   _sessions_tmux_window "${session}"
 }
 
+# add [session [repo...]]. a named session must exist - 'add' never creates one
 function _sessions_add() {
   local session repos branch
-  session=$(_sessions_pick_session) || return 1
+  session=$(_sessions_pick_session "${1}") || return 1
   [[ -z "${session}" ]] && return 1
+  # sessions are flat dirs under the root: '..' or 'a/b' would land worktrees
+  # (and setup's rm of .git) outside it, or inside another session's worktree
+  if [[ "${session}" == */* || "${session}" == . || "${session}" == .. ]]; then
+    echo "invalid session name: ${session}" >&2
+    return 1
+  fi
+  if [[ ! -d "${SESSIONS_ROOT}/${session}" ]]; then
+    echo "no such session: ${SESSIONS_ROOT}/${session} - use 'new'" >&2
+    return 1
+  fi
+  (( $# )) && shift
 
-  repos=$(_sessions_pick_repos) || return 1
+  if (( $# )); then
+    repos=$(_sessions_resolve_repos "$@") || return 1
+  else
+    repos=$(_sessions_pick_repos) || return 1
+  fi
   [[ -z "${repos}" ]] && return 1
   branch=$(_sessions_session_branch "${session}")
   _sessions_fetch "${repos}" || return 1
@@ -428,10 +486,16 @@ function _sessions_branches() {
 }
 
 # adopt an existing branch as a session: session name = branch, '/' flattened.
-# repos that lack the branch are skipped. joins the session if it exists
+# repos that lack the branch are skipped. joins the session if it exists.
+# adopt [branch [repo...]]
 function _sessions_adopt() {
   local branch=$1 repos session adopted=0 failed=0 repo targets=()
-  repos=$(_sessions_pick_repos) || return 1
+  (( $# )) && shift
+  if (( $# )); then
+    repos=$(_sessions_resolve_repos "$@") || return 1
+  else
+    repos=$(_sessions_pick_repos) || return 1
+  fi
   [[ -z "${repos}" ]] && return 1
   _sessions_fetch "${repos}" || return 1
 

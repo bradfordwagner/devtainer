@@ -100,7 +100,7 @@ Taskfile.yml → ansible-galaxy (requirements.yml) → playbook.yml
 - Pin `model:` explicit; never `inherit`. `settings.json` set session model to `opus[1m]`, so `inherit` bill every subagent at top tier with 1M window. Start at `haiku`, escalate on evidence, sort by **blast radius** not domain: agent whose output you read before acting can stay low; one that mutate real infrastructure cannot — its hardest instructions are *restraints*, and smaller models hold those worst.
 
 Agents (`dots/config/claude/agents/`): `bw-accountant`. Repo-specific agents live in that repo's `.claude/agents/` (e.g. `bw-k8s-author` in k8s.deployments). Commands
-(`dots/config/claude/commands/`): `/cc`, `/bw-retro`, `/bw-role-update`, `/bw-image-rollout`, `/bw-pane`. Skills (`dots/config/claude/skills/<name>/SKILL.md`): `voice-off`.
+(`dots/config/claude/commands/`): `/cc`, `/bw-retro`, `/bw-role-update`, `/bw-image-rollout`, `/bw-pane`. Skills (`dots/config/claude/skills/<name>/SKILL.md`): `voice-off`, `bw-session` (set up session from task/work item via `sessions` args).
 VoiceMode: `VOICEMODE_VOICES` / `VOICEMODE_CONTROL_CHANNEL_ENABLED` in `templates/env.sh.j2`; `ctrl+alt+v` in `tmux.conf` = barge-in (`voicemode control skip-forward`); beeps silenced by sentinel in `install-claude.yml`.
 See `docs/claude-agents.md` for rationale (`session-usage.sh` carry own in its header).
 
@@ -140,9 +140,9 @@ See `docs/windows-wsl.md` for layout table, workspace grid, `stack.cmd` accordio
 
 ### sessions (multi-repo worktrees)
 
-`dots/shell/sessions.sh` define `sessions new|add|adopt|reinit|delete` (or fzf pick the verb). `adopt` = session from existing branch; `reinit` = re-run idempotent root setup (`_sessions_setup`) on existing session. A *session* = one branch name spanning N repos: `git worktree` of each under `~/sessions/${name}/${repo}`, `sessions.md` copied in as session `CLAUDE.md`, a tmux window, and one `bd init` beads tracker at session root. Nothing touch original checkouts except advancing `origin/*`. `delete` delete branch only when provably merged (squash-aware, `_sessions_merged`), keep the rest, and prompt when worktree dirty or beads open. Git cannot hold `a` beside `a/b`; verbs preflight that before creating anything.
+`dots/shell/sessions.sh` define `sessions new|add|adopt|reinit|delete` (or fzf pick the verb). `new|add|adopt` take name + repo paths as args, skip fzf. `adopt` = session from existing branch; `reinit` = re-run idempotent root setup (`_sessions_setup`) on existing session. A *session* = one branch name spanning N repos: `git worktree` of each under `~/sessions/${name}/${repo}`, `sessions.md` copied in as session `CLAUDE.md`, a tmux window, and one `bd init` beads tracker at session root. Nothing touch original checkouts except advancing `origin/*`. `delete` delete branch only when provably merged (squash-aware, `_sessions_merged`), keep the rest, and prompt when worktree dirty or beads open. Git cannot hold `a` beside `a/b`; verbs preflight that before creating anything.
 
-Overridable: `SESSIONS_ROOT`, `SESSIONS_TMUX`, `SESSIONS_TEMPLATE`, `SESSIONS_SCAN_DEPTH`, `SESSIONS_INIT_HOOK` (function name, called `<session> <dir>` at end of setup — machine-local, e.g. work), `SESSIONS_BRANCH_PREFIX` (namespace for `new` branches, default empty).
+Overridable: `SESSIONS_ROOT`, `SESSIONS_TMUX`, `SESSIONS_TEMPLATE`, `SESSIONS_SCAN_DEPTH`, `SESSIONS_INIT_HOOK` (function name, called `<session> <dir>` at end of setup — machine-local, e.g. work), `SESSIONS_BRANCH_PREFIX` (namespace for `new` branches, default empty), `SESSIONS_SWITCH` (`0` = no tmux `switch-client`).
 See `docs/sessions.md` for repo-name resolution, `--no-track` branch base, ref conflicts, merged detection, beads flags, and why session root not a git repo.
 
 ### MCP servers

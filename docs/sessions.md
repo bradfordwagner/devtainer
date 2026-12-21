@@ -4,6 +4,20 @@
 `sessions new|add|adopt|reinit|delete` skips straight to it (`adopt` and `reinit` also take
 an optional branch / session name argument).
 
+`new`, `add` and `adopt` also run without fzf when given args, which is how the `bw-session`
+Claude skill drives them:
+
+```bash
+sessions new   <name>    <repo-path>...   # read prompt + repo picker skipped
+sessions add   <session> <repo-path>...   # session must already exist
+sessions adopt <branch>  <repo-path>...
+```
+
+Repo args resolve to their `--show-toplevel`; every one is checked before any is used, so a typo
+fails the verb rather than silently shrinking the session. Omitted args fall back to the pickers
+one by one (`sessions add demo` still fzf-picks repos). `SESSIONS_SWITCH=0` creates the tmux window
+without `switch-client`, so a session Claude makes does not yank the user's view.
+
 `sessions new --empty` skips the repo pick and creates only the session root (setup + tmux
 window); `add` fills it later. A flag rather than treating an empty pick as "no repos", so Esc
 in the picker still cancels `new` instead of leaving a stray session behind.
@@ -113,8 +127,9 @@ worktree disappears from the root on the next `reinit`.
 
 `SESSIONS_INIT_HOOK` names a shell function run last in `_sessions_setup` as
 `$SESSIONS_INIT_HOOK <session> <session-dir>` — the place for machine-specific session setup
-(work credentials, extra links, env files). Define the function and export the variable in
-`dots/shell/local.zsh` or any file sourced before an interactive `sessions` call. The hook must
+(work credentials, extra links, env files). Define the function and export the variable in a
+file `~/.zshenv` sources, not `~/.zshrc`: the `bw-session` skill runs `sessions` through a
+non-interactive `zsh -c`, which skips `~/.zshrc` and so would skip the hook. The hook must
 be idempotent, since `reinit` re-runs it. An undefined function or a non-zero exit warns but
 never fails the session.
 
@@ -135,7 +150,7 @@ Adopting into an existing session name adds to it. Repos holding the branch are 
 together before the session dir is created; if none can adopt it, no dir is left behind.
 
 Overridable: `SESSIONS_ROOT`, `SESSIONS_TMUX`, `SESSIONS_TEMPLATE`, `SESSIONS_SCAN_DEPTH`,
-`SESSIONS_INIT_HOOK`, `SESSIONS_BRANCH_PREFIX`.
+`SESSIONS_INIT_HOOK`, `SESSIONS_BRANCH_PREFIX`, `SESSIONS_SWITCH`.
 
 Note tmux target names are passed as `"=${SESSIONS_TMUX}"` — the quotes matter, unquoted `=foo`
 hits zsh's equals-expansion.
