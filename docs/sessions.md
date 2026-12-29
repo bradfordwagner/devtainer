@@ -4,7 +4,7 @@
 `sessions new|add|adopt|reinit|delete` skips straight to it (`adopt` and `reinit` also take
 an optional branch / session name argument).
 
-`new`, `add` and `adopt` also run without fzf when given args, which is how the `bw-session`
+`new`, `add` and `adopt` also run without fzf when given args, which is how the `bw-create-session`
 Claude skill drives them:
 
 ```bash
@@ -128,7 +128,7 @@ worktree disappears from the root on the next `reinit`.
 `SESSIONS_INIT_HOOK` names a shell function run last in `_sessions_setup` as
 `$SESSIONS_INIT_HOOK <session> <session-dir>` — the place for machine-specific session setup
 (work credentials, extra links, env files). Define the function and export the variable in a
-file `~/.zshenv` sources, not `~/.zshrc`: the `bw-session` skill runs `sessions` through a
+file `~/.zshenv` sources, not `~/.zshrc`: the `bw-create-session` skill runs `sessions` through a
 non-interactive `zsh -c`, which skips `~/.zshrc` and so would skip the hook. The hook must
 be idempotent, since `reinit` re-runs it. An undefined function or a non-zero exit warns but
 never fails the session.

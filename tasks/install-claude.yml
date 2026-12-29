@@ -125,6 +125,12 @@
     access_time: preserve
     mode: 0644
 
+# copy never deletes, so a renamed skill would stay deployed under its old name
+- name: remove renamed claude skills
+  file:
+    path: '{{ ansible_facts.env.HOME }}/.claude/skills/bw-session'
+    state: absent
+
 - name: find claude skill files in repo
   find:
     paths: '{{ devtainer.dir }}/dots/config/claude/skills'
