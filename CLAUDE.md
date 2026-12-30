@@ -76,7 +76,7 @@ Taskfile.yml → ansible-galaxy (requirements.yml) → playbook.yml
 
 ### Variables
 
-- `variables.yml` — committed defaults (alacritty/ghostty theme/font, MCP server paths/URLs, `user_name`).
+- `variables.yml` — committed defaults (alacritty/ghostty theme/font, MCP server paths/URLs, `user_name`, `fievel_homerow_enabled: false`).
 - `variables.local.yml` — gitignored machine-local overrides, made by `task ilv`. Always win; load with `ignore_errors: yes` if missing. Token/URL config go here.
 
 ### Templates rendered at playbook time
@@ -91,6 +91,7 @@ Taskfile.yml → ansible-galaxy (requirements.yml) → playbook.yml
 | `templates/k9s.yaml.j2` | `~/Library/Application Support/k9s/config.yaml` |
 | `templates/secrets.sh.j2` | `~/.dotfiles_secrets.sh` (0600; `bitwarden_session` + `bitwarden_secrets` map, sourced by `.zshenv`, loaded by `dots/shell/secrets.zsh`; how to get session in `variables.yml`) |
 | `templates/xsession.j2` | `~/.xsession` (Linux only, launches sway directly for xrdp) |
+| `templates/fievel.config.j2` | `~/.config/fievel/fievel.config` (real file, not symlink; home-row mods only when `fievel_homerow_enabled`; edit need `task bb` then Fievel reload) |
 
 ### Claude Code integration
 
@@ -113,6 +114,7 @@ When add or change keybinding, check every layer that can grab the chord:
 - `dots/shell/bindkey.zsh` — zsh vi-mode: `ctrl+k` (chord leader), `ctrl+n`/`ctrl+p` (history), `ctrl+e`/`ctrl+o` (git); prompt only, not inside TUI apps
 - `dots/config/glazewm/config.yaml` — global hook, take chord from everything else; see `docs/windows-wsl.md`
 - `dots/config/claude/keybindings.json` — `ctrl+y` background current task/agent
+- `templates/fievel.config.j2` — global grab: `ctrl+;` left-click hints (not default `cmd+space`, keep Spotlight), `cmd+i`/`cmd+g` hints, `f3` or `space+f` free mouse, `cmd+shift+r` reload (edits need `task bb`, then reload)/`cmd+shift+/` settings; `[remap]` home-row mods only if `fievel_homerow_enabled` (hold 200 ms: `a`/`s`/`d`/`f` = shift/ctrl/option/cmd, `j`/`k`/`l`/`;` = cmd/option/ctrl/shift), chords `i+o`/`u+i`/`w+e`, Caps Lock
 
 #### Image paste on WSL (`dots/shell_scripts/wsl-shims/`)
 

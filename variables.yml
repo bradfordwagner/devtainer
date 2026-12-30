@@ -32,6 +32,11 @@ argocd_mcp_api_token: '' # set this in variables.local.yml
 bradfordwagner_mcp_dir: "{{ ansible_facts.env.HOME }}/workspace/github/bradfordwagner/go.bin/bradfordwagner.go.bin.mcp"
 argocd_mcp_skip_verify: true
 
+# Fievel home-row mods (hold a/s/d/f and j/k/l/; for modifiers) in
+# templates/fievel.config.j2 -> ~/.config/fievel/fievel.config. Off by default;
+# set true in variables.local.yml on a machine that wants them.
+fievel_homerow_enabled: false
+
 # Claude Code subagents (dots/config/claude/agents/*.md -> ~/.claude/agents/).
 # Set false in variables.local.yml on a machine that deploys its own agents from
 # another repo -- ~/.claude/agents/ is a flat namespace shared across sources.

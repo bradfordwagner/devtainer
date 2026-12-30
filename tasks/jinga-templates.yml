@@ -36,6 +36,22 @@
         mode: '0600'
         block: "{{ lookup('template', item.source) }}"
 
+    - name: ensure fievel config dir exists
+      ansible.builtin.file:
+        path: '{{ ansible_facts.env.HOME }}/.config/fievel'
+        state: directory
+        mode: '0755'
+
+    # Fievel reads ~/.config/fievel/fievel.config. It used to be a symlink into
+    # this repo; follow: false replaces that link with a real file instead of
+    # writing through it. Edits need `task bb`, then a Fievel reload.
+    - name: install fievel config (home-row mods per fievel_homerow_enabled)
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/templates/fievel.config.j2"
+        dest: "{{ ansible_facts.env.HOME }}/.config/fievel/fievel.config"
+        mode: '0644'
+        follow: false
+
     - name: install .xsession (launches sway directly, skips XFCE session manager)
       ansible.builtin.template:
         src: "{{ playbook_dir }}/templates/xsession.j2"
