@@ -566,6 +566,7 @@ alias gg='gh copilot suggest'
 alias ccc='claude --strict-mcp-config'
 alias cccr='claude --resume --strict-mcp-config'
 alias ccca='claude agents'
+alias cccrc='claude --remote-control'
 # fzf-pick a model from the live /v1/models API, then launch claude with no MCP in auto mode
 function cccm() {
   local -a auth
