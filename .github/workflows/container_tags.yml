@@ -5,7 +5,7 @@ on:
       - '*'
 jobs:
   container:
-    uses: bradfordwagner/gh-template-lib/.github/workflows/ansible_playbook.yml@0.3.1
+    uses: bradfordwagner/gh-template-lib/.github/workflows/ansible_playbook.yml@0.3.2
     permissions:
       contents: read
       packages: write
